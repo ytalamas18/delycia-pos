@@ -12,7 +12,8 @@ import { channelName } from "./domain/labels";
 import { parseCreditStatus } from "./domain/receivables";
 import { parseRange } from "./domain/range";
 import { itemsText, parseSupplierPaymentFilters } from "./domain/supplier-payments";
-import { getCashbook } from "./services/cashbook";
+import { dayTitle, type DaybookEntry } from "./domain/daybook";
+import { getCashbook, getDaybook } from "./services/cashbook";
 import {
   getAdjustmentsReport,
   getKardexReport,
@@ -729,3 +730,77 @@ export const reportExports: Record<string, (params: ReportParams) => Promise<Exp
   "pagos-proveedores": supplierPaymentsExport,
   "cuentas-por-pagar": () => payablesExport(),
 };
+
+/**
+ * Cuaderno de caja por día (permiso `cashbook.view`): la hoja Fecha / Detalle / Ingreso / Egreso / Saldo
+ * que se llevaba a mano, con el total de ventas y de egresos de cada día.
+ */
+export async function daybookExport(params: ReportParams): Promise<ExportDocument> {
+  const range = parseRange(params);
+  const book = await getDaybook(range);
+  const rows: (string | number | null)[][] = [];
+  const entry = (date: string, e: DaybookEntry) => [
+    date,
+    [e.detail, e.items, e.reference ? `N° ${e.reference}` : null].filter(Boolean).join(" · "),
+    e.medium,
+    null,
+    e.amountCents > 0 ? e.amountCents : null,
+    e.amountCents < 0 ? -e.amountCents : null,
+    null,
+  ];
+  for (const d of book.days) {
+    rows.push([d.date, `${dayTitle(d.date)} — saldo al abrir`, "", null, null, null, d.openingTotalCents]);
+    for (const e of d.expenses) rows.push(entry(d.date, e));
+    for (const e of d.moves) rows.push(entry(d.date, { ...e, detail: `${e.detail} (no es gasto)` }));
+    for (const s of d.sales) {
+      if (!s.cents) continue;
+      rows.push([d.date, s.isMoney ? s.label : `${s.label} — no es dinero`, "", s.cents, s.isMoney ? s.cents : null, null, null]);
+    }
+    for (const e of d.collections) rows.push(entry(d.date, e));
+    rows.push([d.date, "Total del día / saldo al cerrar", "", d.salesTotalCents, d.moneyInCents, d.expensesTotalCents, d.closingTotalCents]);
+  }
+  const s = book.summary;
+  return {
+    report: "Cuaderno de caja",
+    fileBase: fileBaseFor("cuaderno-caja", range.from, range.to),
+    period: formatPeriod(range.from, range.to),
+    filters: ["Todas las cuentas", "Egresos = pagos a proveedores por fecha del pago", "El fiado es venta del día; entra a caja al cobrarse"],
+    generatedAt: new Date(),
+    summary: [
+      { label: "Saldo al inicio", value: s.openingTotalCents, type: "money" },
+      { label: "Ventas (con fiado)", value: s.salesTotalCents, type: "money" },
+      { label: "Dinero que entró", value: s.moneyInCents, type: "money" },
+      { label: "Egresos", value: s.expensesTotalCents, type: "money" },
+      { label: "Saldo al final", value: s.closingTotalCents, type: "money" },
+    ],
+    tables: [
+      {
+        title: "Resumen por día",
+        columns: [
+          { header: "Fecha", type: "date" },
+          { header: "Ventas (con fiado)", type: "money" },
+          { header: "Fiado", type: "money" },
+          { header: "Dinero que entró", type: "money" },
+          { header: "Egresos", type: "money" },
+          { header: "Saldo al cerrar", type: "money" },
+        ],
+        rows: book.days.map((d) => [d.date, d.salesTotalCents, d.creditCents, d.moneyInCents, d.expensesTotalCents, d.closingTotalCents]),
+        totals: ["Total", s.salesTotalCents, s.creditCents, s.moneyInCents, s.expensesTotalCents, s.closingTotalCents],
+      },
+      {
+        title: "Cuaderno",
+        columns: [
+          { header: "Fecha", type: "date" },
+          { header: "Detalle", type: "text", width: 52 },
+          { header: "Medio", type: "text" },
+          { header: "Venta", type: "money" },
+          { header: "Ingreso", type: "money" },
+          { header: "Egreso", type: "money" },
+          { header: "Saldo", type: "money" },
+        ],
+        rows,
+        notes: ["Saldo = todas las cuentas (efectivo, por depositar, banco y ATC/PeYa).", "Retiros, alivios y depósitos mueven plata entre cuentas: no son gasto."],
+      },
+    ],
+  };
+}

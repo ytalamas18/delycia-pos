@@ -8,7 +8,7 @@ export const MAX_RANGE_DAYS = 366;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export type RangePreset = { key: "hoy" | "ayer" | "7d" | "mes"; label: string; range: DateRange };
+export type RangePreset = { key: "hoy" | "ayer" | "semana" | "7d" | "mes"; label: string; range: DateRange };
 
 /** Atajos. "Hoy" es el día en La Paz, no en UTC (a las 23:30 de La Paz en UTC ya es mañana). */
 export function rangePresets(now: Date = new Date()): RangePreset[] {
@@ -16,9 +16,16 @@ export function rangePresets(now: Date = new Date()): RangePreset[] {
   return [
     { key: "hoy", label: "Hoy", range: { from: today, to: today } },
     { key: "ayer", label: "Ayer", range: { from: addDays(today, -1), to: addDays(today, -1) } },
+    { key: "semana", label: "Esta semana", range: { from: weekStart(today), to: today } },
     { key: "7d", label: "Últimos 7 días", range: { from: addDays(today, -6), to: today } },
     { key: "mes", label: "Este mes", range: { from: `${today.slice(0, 8)}01`, to: today } },
   ];
+}
+
+/** Lunes de la semana del día dado (semana de lunes a domingo, como el cuaderno). */
+export function weekStart(day: string): string {
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 = domingo
+  return addDays(day, -((weekday + 6) % 7));
 }
 
 export function daysBetween(range: DateRange): number {

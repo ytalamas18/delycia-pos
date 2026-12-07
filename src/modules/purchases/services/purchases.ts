@@ -312,6 +312,7 @@ export async function listSupplierPayments(filters: SupplierPaymentFilters) {
           id: true,
           number: true,
           status: true,
+          note: true,
           supplier: { select: { name: true } },
           lines: { select: { productId: true, productName: true, detail: true }, orderBy: { createdAt: "asc" } },
         },
@@ -338,6 +339,7 @@ export async function listSupplierPayments(filters: SupplierPaymentFilters) {
     createdByName: names.get(r.createdById) ?? null,
     purchaseId: r.purchase.id,
     purchaseNumber: r.purchase.number,
+    purchaseNote: r.purchase.note,
     supplier: r.purchase.supplier?.name ?? null,
     items: r.purchase.lines.map((l) => ({ name: lineLabel(l), category: categories.get(l.productId) ?? null })),
   }));

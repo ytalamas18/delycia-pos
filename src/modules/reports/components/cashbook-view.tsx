@@ -21,9 +21,9 @@ const signed = (cents: number) => (cents < 0 ? `− ${formatMoney(-cents)}` : fo
 /** Libro de caja y bancos: saldos por cuenta y movimientos cronológicos con saldo acumulado. */
 export async function CashbookView({ range, account }: { range: DateRange; account: MoneyAccount | null }) {
   const book = await getCashbook(range, account);
-  const keep: Record<string, string> = account ? { cuenta: account } : {};
+  const keep: Record<string, string> = { vista: "movimientos", ...(account ? { cuenta: account } : {}) };
   const href = (cuenta: MoneyAccount | null) =>
-    `/caja-bancos?${new URLSearchParams({ ...(cuenta ? { cuenta } : {}), desde: range.from, hasta: range.to })}`;
+    `/caja-bancos?${new URLSearchParams({ vista: "movimientos", ...(cuenta ? { cuenta } : {}), desde: range.from, hasta: range.to })}`;
   const showAccount = !account;
 
   return (
@@ -40,7 +40,7 @@ export async function CashbookView({ range, account }: { range: DateRange; accou
           </Link>
         ))}
       </div>
-      <ExportButtons report="libro-caja-bancos" params={{ ...keep, desde: range.from, hasta: range.to }} />
+      <ExportButtons report="libro-caja-bancos" params={{ ...(account ? { cuenta: account } : {}), desde: range.from, hasta: range.to }} />
       <p className="text-sm text-muted-foreground">
         {range.from === range.to ? shortDate(range.from) : `Del ${shortDate(range.from)} al ${shortDate(range.to)}`} · ventas
         cobradas por día y medio (lo fiado entra cuando se cobra) · compras a crédito entran al pagarse · días según la hora de La Paz.

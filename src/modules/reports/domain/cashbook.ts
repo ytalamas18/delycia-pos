@@ -49,6 +49,12 @@ export type LedgerMovement = {
   /** Ítems y categoría (pagos a proveedores), para distinguir "Gastos operativos" de mercadería. */
   items?: string | null;
   reference?: string | null;
+  /** Ventas: medio de cobro (CASH, QR, CARD, PEYA). */
+  method?: string;
+  /** Pagos a proveedores: método del pago tal como se ve ("Efectivo", "Transferencia / QR", "Tarjeta"). */
+  medium?: string;
+  /** Pagos a proveedores: qué se compró, en corto (ítems + nota de la compra), para el cuaderno por día. */
+  headline?: string;
   amountCents: number;
 };
 

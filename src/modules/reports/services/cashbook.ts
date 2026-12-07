@@ -12,6 +12,7 @@ import {
   SALES_LABEL,
   type LedgerMovement,
 } from "../domain/cashbook";
+import { buildDaybook } from "../domain/daybook";
 import type { DateRange } from "../domain/range";
 import { itemsText } from "../domain/supplier-payments";
 
@@ -52,7 +53,7 @@ export async function getCashbook(range: DateRange, account: MoneyAccount | null
   const movements: LedgerMovement[] = [];
   for (const s of sales) {
     const acc = accountForPaymentMethod(s.method);
-    if (acc) movements.push({ date: s.day, at: null, account: acc, kind: "SALES", detail: SALES_LABEL[s.method] ?? s.method, amountCents: s.totalCents });
+    if (acc) movements.push({ date: s.day, at: null, account: acc, kind: "SALES", detail: SALES_LABEL[s.method] ?? s.method, method: s.method, amountCents: s.totalCents });
   }
   for (const c of collections) {
     const acc = accountForPaymentMethod(c.method);
@@ -76,6 +77,8 @@ export async function getCashbook(range: DateRange, account: MoneyAccount | null
       detail: `Pago a ${p.supplier ?? "proveedor"} — compra #${p.purchaseNumber} (${SUPPLIER_METHOD_LABEL[p.method]})${p.note ? ` · ${p.note}` : ""}`,
       items: itemsText(p.items),
       reference: p.reference,
+      medium: SUPPLIER_METHOD_LABEL[p.method],
+      headline: [p.items.map((i) => i.name).join(", ") || "Compra", p.purchaseNote, p.note].filter(Boolean).join(" — "),
       amountCents: -p.amountCents,
     });
   }
@@ -169,3 +172,23 @@ export async function getCashbook(range: DateRange, account: MoneyAccount | null
 }
 
 export type Cashbook = Awaited<ReturnType<typeof getCashbook>>;
+
+/**
+ * Cuaderno de caja (vista por día): el libro de todas las cuentas agrupado por día + las ventas a crédito
+ * (fiado) de cada día, que se muestran como venta pero no son dinero.
+ */
+export async function getDaybook(range: DateRange) {
+  const [book, credit] = await Promise.all([
+    getCashbook(range, null),
+    db.$queryRaw<{ day: string; totalCents: number }[]>`
+      SELECT o."businessDate" AS day, SUM(p."amountCents")::int AS "totalCents"
+      FROM "Payment" p JOIN "Order" o ON o.id = p."orderId"
+      WHERE o."businessDate" BETWEEN ${range.from} AND ${range.to}
+        AND o.status IN ('PAID', 'CLOSED') AND p."refundedAt" IS NULL AND p.method = 'CREDIT'
+      GROUP BY 1`,
+  ]);
+  const daybook = buildDaybook({ ledger: book, range, creditByDay: new Map(credit.map((c) => [c.day, c.totalCents])) });
+  return { ...daybook, missingOpenings: book.missingOpenings };
+}
+
+export type DaybookResult = Awaited<ReturnType<typeof getDaybook>>;
