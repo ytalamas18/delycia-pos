@@ -3,6 +3,12 @@
 > **Desactualizado en partes:** desde el 29-30/10 la EC2 está en Terraform, con respaldo diario a S3, CI/CD y el
 > puerto 22 cerrado. Lo vigente: `docs/manual-infra/registro-terraform-ec2.md` y `docs/infra-agente.md`.
 
+> **Horario de la EC2 (17/12/2026, `infra/terraform/scheduler.tf`):** EventBridge Scheduler la **apaga a las 00:30** y la
+> **prende a las 15:00** (America/La_Paz), todos los días. Fuera de ese horario no hay POS ni despliegues (un deploy con
+> la EC2 apagada falla y avisa por correo: volver a correrlo con la EC2 prendida). Respaldo diario 23:00 y export a
+> cerebro 00:10 quedan antes del apagado. La IP no cambia (Elastic IP). Para prenderla fuera de horario: consola EC2 →
+> Iniciar instancia (el apagado de las 00:30 la vuelve a apagar).
+
 Estado al 19/10/2026. **EC2 de prueba en marcha** (creada a mano con User Data, ver `docs/deploy-manual.md`):
 Amazon Linux 2023, t3.small, sa-east-1, Elastic IP, Security Group HTTP 80 + SSH 22, sin dominio ni HTTPS.
 Última versión desplegada: `9bdbd2e` (19/10/2026, "SETUP OK"). La IP no se anota aquí (repo público).
