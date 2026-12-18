@@ -30,6 +30,9 @@ Antes: usuarios y roles; compras, inventario y recetas (fases 1 a 6, `docs/spec-
   detalle, la lista de compras, el reporte de pagos y el libro. Migración `detalle_linea_compra`.
 - 05/11 (en rama, **sin desplegar**): Reportes → **Compras** trae la tabla **Detalle** (fecha, compra #, proveedor,
   ítem + aclaración, cantidad y total; una fila por ítem de cada compra) en pantalla, Excel y PDF.
+- 17/12: **horario de la EC2** (`infra/terraform/scheduler.tf`): se apaga 00:30 y se prende 15:00 (La Paz). El export a
+  cerebro pasa de 01:00 a 00:10. Falta: `terraform apply` (Yasser, desde su PC) y correr una vez Actions → "Setup agente"
+  para reinstalar el timer del export.
 - **Pendiente en producción:** cargar los saldos iniciales de Efectivo, Banco y ATC/PeYa (Admin → Caja y bancos).
 - Pendiente de decidir: traspasos **hacia** Efectivo (hoy bloqueados); dar el libro a otro rol (Harumi) desde Roles.
 
