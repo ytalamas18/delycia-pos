@@ -21,8 +21,11 @@ resource "aws_cloudwatch_metric_alarm" "system_check" {
   evaluation_periods  = 2
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  alarm_actions       = ["arn:aws:automate:sa-east-1:ec2:recover", aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  # Apagada de noche (scheduler.tf) no hay datos: contarlo como "sin falla" para que no cambie de estado ni mande
+  # un correo "OK" cada vez que se prende. Una falla real sigue disparando la alarma.
+  treat_missing_data = "notBreaching"
+  alarm_actions      = ["arn:aws:automate:sa-east-1:ec2:recover", aws_sns_topic.alerts.arn]
+  ok_actions         = [aws_sns_topic.alerts.arn]
 }
 
 # Falla dentro de la instancia (sistema operativo colgado, sin memoria) → reinicio automático.
@@ -37,6 +40,7 @@ resource "aws_cloudwatch_metric_alarm" "instance_check" {
   evaluation_periods  = 3
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching" # ver arriba: sin datos = EC2 apagada por horario
   alarm_actions       = ["arn:aws:automate:sa-east-1:ec2:reboot", aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
